@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="en"><head><script>(function(){
+function slug(s){
+  try{return s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s+/g,'-');}
+  catch(e){return s.trim().toLowerCase().replace(/[^a-z0-9\s_-]/g,'').replace(/\s+/g,'-');}
+}
+function findHashTarget(hash){
+  if(!hash||hash==='#')return null;
+  var raw=hash.charAt(0)==='#'?hash.slice(1):hash;
+  var dec=raw;
+  try{dec=decodeURIComponent(raw);}catch(e){}
+  var el=document.getElementById(raw)||document.getElementById(dec);
+  if(el)return el;
+  try{
+    if(typeof CSS!=='undefined'&&CSS.escape){
+      el=document.querySelector('[name="'+CSS.escape(raw)+'"]')||
+         document.querySelector('[name="'+CSS.escape(dec)+'"]');
+    }else{
+      var named=document.getElementsByName(raw);
+      if(named&&named.length>0)return named[0];
+    }
+  }catch(e){}
+  if(el)return el;
+  var targetSlug=slug(dec);
+  if(targetSlug){
+    var headings=document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    for(var i=0;i<headings.length;i++){
+      if(slug(headings[i].textContent||'')===targetSlug)return headings[i];
+    }
+  }
+  return null;
+}
+function getInPageHash(a,href){
+  if(href.charAt(0)==='#')return href;
+  try{
+    var u=new URL(href,window.location.href);
+    if(u.hash&&u.origin===window.location.origin&&u.pathname===window.location.pathname){
+      return u.hash;
+    }
+  }catch(e){}
+  return null;
+}
+function findAnchor(target){
+  var el=target instanceof Element?target:(target&&target.parentElement?target.parentElement:null);
+  return el&&typeof el.closest==='function'?el.closest('a'):null;
+}
+function configureAnchor(a){
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  if(getInPageHash(a,href)!==null)return;
+  var t=a.getAttribute('target');
+  if(!t||t.toLowerCase()!=='_blank'){a.setAttribute('target','_blank');}
+  if(!a.getAttribute('rel')){a.setAttribute('rel','noopener noreferrer');}
+}
+function configureAllAnchors(){
+  var anchors=document.querySelectorAll('a[href]');
+  for(var i=0;i<anchors.length;i++){configureAnchor(anchors[i]);}
+}
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',configureAllAnchors,{once:true});
+}else{
+  configureAllAnchors();
+}
+document.addEventListener('click',function(event){
+  var a=findAnchor(event.target);
+  if(a)configureAnchor(a);
+},{capture:true});
+document.addEventListener('click',function(event){
+  if(event.defaultPrevented)return;
+  var a=findAnchor(event.target);
+  if(!a)return;
+  var href=a.getAttribute('href');
+  if(!href||href.trim().toLowerCase().indexOf('javascript:')===0||a.hasAttribute('download'))return;
+  var hash=getInPageHash(a,href);
+  if(hash===null)return;
+  event.preventDefault();
+  if(hash==='#'){window.scrollTo({top:0,behavior:'smooth'});return;}
+  var targetEl=findHashTarget(hash);
+  if(targetEl){targetEl.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Offline Thread Calculator — Unified &amp; Metric</title>
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME TOKENS (100% Self-Contained, Zero External Fonts)
+       ========================================================================== */
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-section-header: #fde6d8;
+      --text-section-header: #1e293b;
+      --bg-body-tint: #f8fafc;
+      --bg-olive-tint: #eef3dc;
+      --border-color: #cbd5e1;
+      --border-strong: #64748b;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-primary: #1d4ed8;
+      --accent-primary-hover: #1e40af;
+      --accent-secondary: #0f766e;
+      --accent-warn: #b91c1c;
+      --input-bg: #ffffff;
+      --row-alt: #f1f5f9;
+      --badge-bg: #e2e8f0;
+      --badge-text: #1e293b;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      --radius: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
+    }
+
+    body.dark-mode {
+      --bg-page: #0b1120;
+      --bg-card: #151e32;
+      --bg-section-header: #2d2420;
+      --text-section-header: #fed7aa;
+      --bg-body-tint: #1b263b;
+      --bg-olive-tint: #1e281d;
+      --border-color: #334155;
+      --border-strong: #64748b;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-primary: #3b82f6;
+      --accent-primary-hover: #60a5fa;
+      --accent-secondary: #14b8a6;
+      --accent-warn: #f87171;
+      --input-bg: #0f172a;
+      --row-alt: #1a2438;
+      --badge-bg: #27354f;
+      --badge-text: #e2e8f0;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.4;
+      font-size: 16px;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    /* ==========================================================================
+       HEADER & TOOLBAR
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: var(--shadow);
+    }
+
+    .header-top {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-title-group h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .offline-pill {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+
+    body.dark-mode .offline-pill {
+      background-color: #14532d;
+      color: #bbf7d0;
+      border-color: #22c55e;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ==========================================================================
+       MAIN CONTAINER & CARDS
+       ========================================================================== */
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 12px 12px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      background-color: var(--bg-section-header);
+      color: var(--text-section-header);
+      padding: 10px 14px;
+      font-size: 17px;
+      font-weight: 800;
+      text-align: center;
+      border-bottom: 1px solid var(--border-color);
+      letter-spacing: 0.01em;
+    }
+
+    .card-sub-header {
+      background-color: var(--bg-section-header);
+      color: var(--text-section-header);
+      padding: 7px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .builder-body {
+      background-color: var(--bg-olive-tint);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       SYSTEM TOGGLE (UNIFIED INCH vs ISO METRIC)
+       ========================================================================== */
+    .segmented-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    /* ==========================================================================
+       FORM ROWS & TOUCH-FRIENDLY INPUTS
+       ========================================================================== */
+    .form-row {
+      display: grid;
+      grid-template-columns: 125px 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: right;
+      line-height: 1.2;
+    }
+
+    .form-label small {
+      display: block;
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .input-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .input-inline {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    select,
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
+      font-family: var(--font-sans);
+      font-weight: 600;
+      color: var(--text-primary);
+      background-color: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select {
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 34px;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.2);
+    }
+
+    .unit-note {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-warn);
+      margin-top: 2px;
+    }
+
+    /* ==========================================================================
+       BUTTONS
+       ========================================================================== */
+    .btn-compute {
+      width: 100%;
+      min-height: 48px;
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      box-shadow: 0 2px 6px rgba(29, 78, 216, 0.35);
+      transition: background-color 0.15s, transform 0.1s;
+    }
+
+    .btn-compute:hover {
+      background-color: var(--accent-primary-hover);
+    }
+
+    .btn-compute:active {
+      transform: scale(0.985);
+    }
+
+    .btn-secondary {
+      min-height: 40px;
+      padding: 8px 12px;
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:active {
+      background-color: var(--row-alt);
+    }
+
+    .custom-actions-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 4px;
+    }
+
+    /* ==========================================================================
+       DATA OUTPUT TABLES (THEORETICAL MACHINIST STYLE + MOBILE CLARITY)
+       ========================================================================== */
+    .definition-banner {
+      background-color: var(--bg-olive-tint);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .def-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .def-value {
+      font-size: 16px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .data-grid {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .data-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      gap: 12px;
+    }
+
+    .data-row:last-child {
+      border-bottom: none;
+    }
+
+    .data-row:nth-child(even) {
+      background-color: var(--row-alt);
+    }
+
+    .data-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .data-label span {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .data-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .data-val .slash {
+      color: var(--text-muted);
+      margin: 0 4px;
+      font-weight: 400;
+    }
+
+    .data-val .min-tag {
+      color: var(--accent-secondary);
+    }
+
+    .col-legend {
+      display: flex;
+      justify-content: flex-end;
+      padding: 5px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background-color: var(--bg-body-tint);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    /* Wire override box */
+    .wire-control-box {
+      padding: 10px 14px;
+      background-color: var(--bg-olive-tint);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .wire-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* SVG Profile Diagram */
+    .diagram-wrap {
+      padding: 12px 14px;
+      background-color: var(--bg-body-tint);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    svg.thread-svg {
+      width: 100%;
+      max-width: 440px;
+      height: auto;
+      display: block;
+    }
+
+    /* Toast / Inline Message Banner (No alert() used) */
+    .toast-banner {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background-color: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      z-index: 999;
+      opacity: 0;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast-banner.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .error-box {
+      background-color: #fef2f2;
+      border: 1px solid #f87171;
+      color: #991b1b;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+
+    body.dark-mode .error-box {
+      background-color: #450a0a;
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .helper-footnote {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 10px 14px;
+      background-color: var(--bg-body-tint);
+      border-top: 1px solid var(--border-color);
+      line-height: 1.45;
+    }
+
+    @media (max-width: 420px) {
+      .form-row {
+        grid-template-columns: 105px 1fr;
+        gap: 8px;
+      }
+      .form-label {
+        font-size: 13px;
+      }
+      .data-val {
+        font-size: 14.5px;
+      }
+    }
+  </style>
+</head>
+<body class="dark-mode">
+
+  <!-- Sticky Header -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="app-title-group">
+        <h1>Thread Builder <span class="offline-pill">Offline Ready</span></h1>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="btnCopySpecs" title="Copy Specs">Copy</button>
+        <button type="button" class="icon-btn" id="btnDownloadSelf" title="Save HTML File">Save .HTML</button>
+        <button type="button" class="icon-btn" id="btnThemeToggle" title="Toggle Dark Mode">Light</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ======================================================================
+         1. THREAD BUILDER CARD
+         ====================================================================== -->
+    <section class="card" aria-label="Thread Builder">
+      <div class="card-header">Thread Builder</div>
+      <div class="builder-body">
+
+        <!-- Unit System Toggle -->
+        <div class="segmented-control" role="group" aria-label="Measurement Standard">
+          <button type="button" class="seg-btn active" id="modeImperial">Unified Imperial (in)</button>
+          <button type="button" class="seg-btn" id="modeMetric">ISO Metric (mm)</button>
+        </div>
+
+        <!-- Standard & Saved Thread Dropdown -->
+        <div class="form-row">
+          <label class="form-label" for="stdSelect">Definition:</label>
+          <select id="stdSelect" aria-label="Standard Thread Definition"><optgroup label="Standard Unified (ASME B1.1)"><option value="std_0">#0-80 UNF</option><option value="std_1">#1-64 UNC</option><option value="std_2">#1-72 UNF</option><option value="std_3">#2-56 UNC</option><option value="std_4">#2-64 UNF</option><option value="std_5">#3-48 UNC</option><option value="std_6">#3-56 UNF</option><option value="std_7">#4-40 UNC</option><option value="std_8">#4-48 UNF</option><option value="std_9">#5-40 UNC</option><option value="std_10">#5-44 UNF</option><option value="std_11">#6-32 UNC</option><option value="std_12">#6-40 UNF</option><option value="std_13">#8-32 UNC</option><option value="std_14">#8-36 UNF</option><option value="std_15">#10-24 UNC</option><option value="std_16">#10-32 UNF</option><option value="std_17">#12-24 UNC</option><option value="std_18">#12-28 UNF</option><option value="std_19">#12-32 UNEF</option><option value="std_20">1/4-20 UNC</option><option value="std_21">1/4-28 UNF</option><option value="std_22">1/4-32 UNEF</option><option value="std_23">5/16-18 UNC</option><option value="std_24">5/16-24 UNF</option><option value="std_25">5/16-32 UNEF</option><option value="std_26">3/8-16 UNC</option><option value="std_27">3/8-24 UNF</option><option value="std_28">3/8-32 UNEF</option><option value="std_29">7/16-14 UNC</option><option value="std_30">7/16-20 UNF</option><option value="std_31">7/16-28 UNEF</option><option value="std_32">1/2-13 UNC</option><option value="std_33">1/2-20 UNF</option><option value="std_34">1/2-28 UNEF</option><option value="std_35">9/16-12 UNC</option><option value="std_36">9/16-18 UNF</option><option value="std_37">9/16-24 UNEF</option><option value="std_38">5/8-11 UNC</option><option value="std_39">5/8-18 UNF</option><option value="std_40">5/8-24 UNEF</option><option value="std_41">11/16-24 UNEF</option><option value="std_42">3/4-10 UNC</option><option value="std_43">3/4-16 UNF</option><option value="std_44">3/4-20 UNEF</option><option value="std_45">13/16-20 UNEF</option><option value="std_46">7/8-9 UNC</option><option value="std_47">7/8-14 UNF</option><option value="std_48">7/8-20 UNEF</option><option value="std_49">15/16-20 UNEF</option><option value="std_50">1-8 UNC</option><option value="std_51">1-12 UNF</option><option value="std_52">1-14 UNS</option><option value="std_53">1-20 UNEF</option><option value="std_54">1-1/8-7 UNC</option><option value="std_55">1-1/8-8 UN</option><option value="std_56">1-1/8-12 UNF</option><option value="std_57">1-1/8-18 UNEF</option><option value="std_58">1-1/4-7 UNC</option><option value="std_59">1-1/4-8 UN</option><option value="std_60">1-1/4-12 UNF</option><option value="std_61">1-1/4-18 UNEF</option><option value="std_62">1-3/8-6 UNC</option><option value="std_63">1-3/8-8 UN</option><option value="std_64">1-3/8-12 UNF</option><option value="std_65">1-3/8-18 UNEF</option><option value="std_66">1-1/2-6 UNC</option><option value="std_67">1-1/2-8 UN</option><option value="std_68">1-1/2-12 UNF</option><option value="std_69">1-1/2-18 UNEF</option><option value="std_70">1-3/4-5 UNC</option><option value="std_71">1-3/4-8 UN</option><option value="std_72">1-3/4-12 UN</option><option value="std_73">2-4.5 UNC</option><option value="std_74">2-8 UN</option><option value="std_75">2-12 UN</option><option value="std_76">2-1/4-4.5 UNC</option><option value="std_77">2-1/4-8 UN</option><option value="std_78">2-1/2-4 UNC</option><option value="std_79">2-1/2-8 UN</option><option value="std_80">2-3/4-4 UNC</option><option value="std_81">3-4 UNC</option><option value="std_82">3-1/2-4 UNC</option><option value="std_83">4-4 UNC</option></optgroup></select>
+        </div>
+
+        <!-- Basic Diameter (Custom Input + Quick Standard Picker) -->
+        <div class="form-row">
+          <label class="form-label" for="basicDiaInput">
+            Basic diameter:
+            <small id="diaHint">Fraction or decimal (in)</small>
+          </label>
+          <div class="input-stack">
+            <input type="text" id="basicDiaInput" value="0.5" placeholder="e.g. 0.5 or 1/2" inputmode="decimal">
+            <select id="basicDiaQuick" aria-label="Quick Basic Diameter"><option value="">Custom / Typed</option><option value="0.06">#0 (0.0600)</option><option value="0.086">#2 (0.0860)</option><option value="0.112">#4 (0.1120)</option><option value="0.138">#6 (0.1380)</option><option value="0.164">#8 (0.1640)</option><option value="0.19">#10 (0.1900)</option><option value="0.25">1/4 (0.2500)</option><option value="0.3125">5/16 (0.3125)</option><option value="0.375">3/8 (0.3750)</option><option value="0.4375">7/16 (0.4375)</option><option value="0.5">1/2 (0.5000)</option><option value="0.5625">9/16 (0.5625)</option><option value="0.625">5/8 (0.6250)</option><option value="0.75">3/4 (0.7500)</option><option value="0.875">7/8 (0.8750)</option><option value="1">1 (1.0000)</option><option value="1.125">1-1/8 (1.1250)</option><option value="1.25">1-1/4 (1.2500)</option><option value="1.5">1-1/2 (1.5000)</option><option value="2">2 (2.0000)</option></select>
+          </div>
+        </div>
+
+        <!-- TPI / Pitch (Custom Input + Quick Standard Picker) -->
+        <div class="form-row">
+          <label class="form-label" for="pitchInput" id="pitchLabel">Threads per inch:<small id="pitchHint">Custom or standard</small></label>
+          <div class="input-stack">
+            <input type="number" id="pitchInput" value="13" step="any" min="0.05" placeholder="e.g. 13">
+            <select id="pitchQuick" aria-label="Quick TPI or Pitch"><option value="">Custom TPI</option><option value="4">4 TPI</option><option value="4.5">4.5 TPI</option><option value="5">5 TPI</option><option value="6">6 TPI</option><option value="7">7 TPI</option><option value="8">8 TPI</option><option value="9">9 TPI</option><option value="10">10 TPI</option><option value="11">11 TPI</option><option value="12">12 TPI</option><option value="13">13 TPI</option><option value="14">14 TPI</option><option value="16">16 TPI</option><option value="18">18 TPI</option><option value="20">20 TPI</option><option value="24">24 TPI</option><option value="27">27 TPI</option><option value="28">28 TPI</option><option value="32">32 TPI</option><option value="36">36 TPI</option><option value="40">40 TPI</option><option value="44">44 TPI</option><option value="48">48 TPI</option><option value="56">56 TPI</option><option value="64">64 TPI</option><option value="72">72 TPI</option><option value="80">80 TPI</option></select>
+          </div>
+        </div>
+
+        <!-- Designation (Series) -->
+        <div class="form-row">
+          <label class="form-label" for="seriesSelect">Designation:</label>
+          <select id="seriesSelect"><option value="UNC">UNC (Coarse)</option><option value="UNF">UNF (Fine)</option><option value="UNEF">UNEF (Extra Fine)</option><option value="UN">UN (Constant Pitch)</option><option value="UNS">UNS (Special / Custom)</option></select>
+        </div>
+
+        <!-- Tolerance Class (External / Internal) -->
+        <div class="form-row">
+          <label class="form-label" for="classSelect">Class:</label>
+          <select id="classSelect"><option value="2A">2A (External - Standard)</option><option value="3A">3A (External - Precision)</option><option value="1A">1A (External - Loose)</option><option value="2B">2B (Internal - Standard)</option><option value="3B">3B (Internal - Precision)</option><option value="1B">1B (Internal - Loose)</option></select>
+        </div>
+
+        <!-- Number of Starts -->
+        <div class="form-row">
+          <label class="form-label" for="startsInput">
+            no. Starts:
+            <small>1 = single start</small>
+          </label>
+          <input type="number" id="startsInput" value="1" min="1" max="20" step="1">
+        </div>
+
+        <!-- Length of Engagement Override -->
+        <div class="form-row">
+          <label class="form-label" for="leInput">
+            Engagement (LE):
+            <small id="leHint">Blank = std (1×D)</small>
+          </label>
+          <input type="number" id="leInput" value="" step="any" min="0.001" placeholder="Auto (Standard)">
+        </div>
+
+        <div class="unit-note" id="unitNote">Dimensions are in inches (ASME B1.1)</div>
+
+        <div class="error-box" id="errorBox"></div>
+
+        <!-- Primary Compute Button -->
+        <button type="button" class="btn-compute" id="btnCompute">Compute</button>
+
+        <!-- Custom Thread Preset Storage -->
+        <div class="custom-actions-bar">
+          <button type="button" class="btn-secondary" id="btnSaveCustom">+ Save Custom Thread</button>
+          <button type="button" class="btn-secondary" id="btnDeleteCustom" style="display:none; color: var(--accent-warn);">Delete Saved</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         2. THREAD DATA & DIAMETERS CARD
+         ====================================================================== -->
+    <section class="card" aria-label="Thread Data Results">
+      <div class="card-header">Thread Data</div>
+
+      <div class="definition-banner">
+        <span class="def-title">Definition:</span>
+        <span class="def-value" id="outDefinition">(0.5)-13 UNC 2A (External)</span>
+      </div>
+
+      <div class="card-sub-header">Diameters (Max / Min)</div>
+      <div class="col-legend">MAX &nbsp;/&nbsp; MIN</div>
+
+      <div class="data-grid">
+        <div class="data-row">
+          <div class="data-label">
+            Major diameter:
+            <span id="majorNote">External crest limit</span>
+          </div>
+          <div class="data-val" id="outMajor">0.4985 <span class="slash">/</span> <span class="min-tag">0.4877</span></div>
+        </div>
+
+        <div class="data-row">
+          <div class="data-label">
+            Pitch diameter:
+            <span>Functional flank limit</span>
+          </div>
+          <div class="data-val" id="outPitch">0.4485 <span class="slash">/</span> <span class="min-tag">0.4436</span></div>
+        </div>
+
+        <div class="data-row">
+          <div class="data-label">
+            Minor diameter:
+            <span id="minorNote">Includes theoretical root min</span>
+          </div>
+          <div class="data-val" id="outMinor">0.4069 <span class="slash">/</span> <span class="min-tag">0.3877</span></div>
+        </div>
+
+        <!-- Over Wires Output (External Threads) -->
+        <div class="data-row" id="overWiresRow">
+          <div class="data-label">
+            Over wires (M):
+            <span id="wireUsedNote">Using 0.0444 Best wire</span>
+          </div>
+          <div class="data-val" id="outOverWires">0.5152 <span class="slash">/</span> <span class="min-tag">0.5102</span></div>
+        </div>
+
+        <!-- Tap Drill Recommendation (Internal Threads) -->
+        <div class="data-row" id="tapDrillRow" style="display:none;">
+          <div class="data-label">
+            Recommended tap drill:
+            <span>~75% thread engagement</span>
+          </div>
+          <div class="data-val" id="outTapDrill">—</div>
+        </div>
+      </div>
+
+      <!-- Three-Wire Measurement Section (External Threads) -->
+      <div id="wireSection">
+        <div class="card-sub-header">Three-Wire Measurement</div>
+        <div class="wire-control-box">
+          <div class="wire-row">
+            <div>
+              <label class="form-label" style="text-align:left; display:block; margin-bottom:4px;" for="customWireInput">Wire diameter:</label>
+              <input type="number" id="customWireInput" step="any" min="0.0001">
+            </div>
+            <div>
+              <label class="form-label" style="text-align:left; display:block; margin-bottom:4px;" for="wirePresetSelect">Wire limits:</label>
+              <select id="wirePresetSelect"></select>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" id="btnRecomputeWires" style="width:100%;">reCompute wires</button>
+        </div>
+      </div>
+
+      <!-- Tolerances Section -->
+      <div class="card-sub-header">Tolerances &amp; Lead</div>
+      <div class="data-grid">
+        <div class="data-row">
+          <div class="data-label">Allowance (es / EI):</div>
+          <div class="data-val" id="outAllowance">0.0015</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Major diameter tol:</div>
+          <div class="data-val" id="outTolMajor">0.0109</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Pitch diameter tol:</div>
+          <div class="data-val" id="outTolPitch">0.0050</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Minor diameter tol:</div>
+          <div class="data-val" id="outTolMinor">0.0192</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Length of engagement:</div>
+          <div class="data-val" id="outLE">0.5000</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">
+            Pitch / Lead:
+            <span id="helixNote">Lead angle: 2.71°</span>
+          </div>
+          <div class="data-val" id="outPitchLead">0.0769 <span class="slash">/</span> 0.0769</div>
+        </div>
+      </div>
+
+      <!-- V-Shape Geometry Section -->
+      <div class="card-sub-header">V-Shape Geometry</div>
+      <div class="data-grid">
+        <div class="data-row">
+          <div class="data-label">Crest flat (Max / Min):</div>
+          <div class="data-val" id="outCrestFlat">0.0159 <span class="slash">/</span> <span class="min-tag">0.0067</span></div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Root radius (Min):</div>
+          <div class="data-val" id="outRootRad">0.0111</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Fundamental triangle (H):</div>
+          <div class="data-val" id="outHeightH">0.0666</div>
+        </div>
+        <div class="data-row">
+          <div class="data-label">Thread depth (5H/8):</div>
+          <div class="data-val" id="outThreadDepth">0.0416</div>
+        </div>
+      </div>
+
+      <!-- Visual 60-Degree Profile Diagram -->
+      <div class="diagram-wrap">
+        <svg class="thread-svg" viewBox="0 0 420 155" role="img" aria-label="60 degree thread profile schematic">
+          <defs>
+            <pattern id="hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" stroke-width="1.5" opacity="0.35"></line>
+            </pattern>
+          </defs>
+          <!-- Dimension guide lines -->
+          <line x1="20" y1="30" x2="310" y2="30" stroke="#3b82f6" stroke-width="1" stroke-dasharray="4 3"></line>
+          <line x1="20" y1="75" x2="310" y2="75" stroke="#10b981" stroke-width="1" stroke-dasharray="4 3"></line>
+          <line x1="20" y1="120" x2="310" y2="120" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3"></line>
+
+          <!-- 60 degree profile polygon -->
+          <polygon points="30,120 65,120 112,30 142,30 189,120 224,120 271,30 301,30 301,142 30,142" fill="url(#hatch)"></polygon>
+          <polyline points="30,120 65,120 112,30 142,30 189,120 224,120 271,30 301,30" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round"></polyline>
+
+          <!-- Wire circle preview -->
+          <circle id="svgWireCircle" cx="206.5" cy="64" r="24" fill="rgba(20, 184, 166, 0.2)" stroke="#0f766e" stroke-width="2"></circle>
+
+          <!-- Right side text readouts -->
+          <text x="316" y="34" font-family="monospace" font-size="11" font-weight="bold" fill="#2563eb" id="svgMajorTxt">Maj: 0.4985</text>
+          <text x="316" y="79" font-family="monospace" font-size="11" font-weight="bold" fill="#059669" id="svgPitchTxt">Pit: 0.4485</text>
+          <text x="316" y="124" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706" id="svgMinorTxt">Min: 0.4069</text>
+        </svg>
+      </div>
+
+      <div class="helper-footnote" id="footnoteText">
+        <strong>Note on Theoretical Min/Max:</strong> Standard ASME B1.1 &amp; ISO 965-1 tables leave External Minor Minimum and Internal Major Maximum unspecified. This calculator computes theoretical limits using standard root/crest geometry so every field has an actionable shop-floor bound.
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-banner" id="toastBanner"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. COMPREHENSIVE OFFLINE THREAD DATABASES (UNIFIED & ISO METRIC)
+         ======================================================================== */
+      const UNIFIED_THREADS = [
+        // Numbered sizes (#0 to #12)
+        { label: "#0-80 UNF", d: 0.0600, tpi: 80, series: "UNF" },
+        { label: "#1-64 UNC", d: 0.0730, tpi: 64, series: "UNC" },
+        { label: "#1-72 UNF", d: 0.0730, tpi: 72, series: "UNF" },
+        { label: "#2-56 UNC", d: 0.0860, tpi: 56, series: "UNC" },
+        { label: "#2-64 UNF", d: 0.0860, tpi: 64, series: "UNF" },
+        { label: "#3-48 UNC", d: 0.0990, tpi: 48, series: "UNC" },
+        { label: "#3-56 UNF", d: 0.0990, tpi: 56, series: "UNF" },
+        { label: "#4-40 UNC", d: 0.1120, tpi: 40, series: "UNC" },
+        { label: "#4-48 UNF", d: 0.1120, tpi: 48, series: "UNF" },
+        { label: "#5-40 UNC", d: 0.1250, tpi: 40, series: "UNC" },
+        { label: "#5-44 UNF", d: 0.1250, tpi: 44, series: "UNF" },
+        { label: "#6-32 UNC", d: 0.1380, tpi: 32, series: "UNC" },
+        { label: "#6-40 UNF", d: 0.1380, tpi: 40, series: "UNF" },
+        { label: "#8-32 UNC", d: 0.1640, tpi: 32, series: "UNC" },
+        { label: "#8-36 UNF", d: 0.1640, tpi: 36, series: "UNF" },
+        { label: "#10-24 UNC", d: 0.1900, tpi: 24, series: "UNC" },
+        { label: "#10-32 UNF", d: 0.1900, tpi: 32, series: "UNF" },
+        { label: "#12-24 UNC", d: 0.2160, tpi: 24, series: "UNC" },
+        { label: "#12-28 UNF", d: 0.2160, tpi: 28, series: "UNF" },
+        { label: "#12-32 UNEF", d: 0.2160, tpi: 32, series: "UNEF" },
+        // Fractional sizes 1/4" to 4"
+        { label: "1/4-20 UNC", d: 0.2500, tpi: 20, series: "UNC" },
+        { label: "1/4-28 UNF", d: 0.2500, tpi: 28, series: "UNF" },
+        { label: "1/4-32 UNEF", d: 0.2500, tpi: 32, series: "UNEF" },
+        { label: "5/16-18 UNC", d: 0.3125, tpi: 18, series: "UNC" },
+        { label: "5/16-24 UNF", d: 0.3125, tpi: 24, series: "UNF" },
+        { label: "5/16-32 UNEF", d: 0.3125, tpi: 32, series: "UNEF" },
+        { label: "3/8-16 UNC", d: 0.3750, tpi: 16, series: "UNC" },
+        { label: "3/8-24 UNF", d: 0.3750, tpi: 24, series: "UNF" },
+        { label: "3/8-32 UNEF", d: 0.3750, tpi: 32, series: "UNEF" },
+        { label: "7/16-14 UNC", d: 0.4375, tpi: 14, series: "UNC" },
+        { label: "7/16-20 UNF", d: 0.4375, tpi: 20, series: "UNF" },
+        { label: "7/16-28 UNEF", d: 0.4375, tpi: 28, series: "UNEF" },
+        { label: "1/2-13 UNC", d: 0.5000, tpi: 13, series: "UNC" },
+        { label: "1/2-20 UNF", d: 0.5000, tpi: 20, series: "UNF" },
+        { label: "1/2-28 UNEF", d: 0.5000, tpi: 28, series: "UNEF" },
+        { label: "9/16-12 UNC", d: 0.5625, tpi: 12, series: "UNC" },
+        { label: "9/16-18 UNF", d: 0.5625, tpi: 18, series: "UNF" },
+        { label: "9/16-24 UNEF", d: 0.5625, tpi: 24, series: "UNEF" },
+        { label: "5/8-11 UNC", d: 0.6250, tpi: 11, series: "UNC" },
+        { label: "5/8-18 UNF", d: 0.6250, tpi: 18, series: "UNF" },
+        { label: "5/8-24 UNEF", d: 0.6250, tpi: 24, series: "UNEF" },
+        { label: "11/16-24 UNEF", d: 0.6875, tpi: 24, series: "UNEF" },
+        { label: "3/4-10 UNC", d: 0.7500, tpi: 10, series: "UNC" },
+        { label: "3/4-16 UNF", d: 0.7500, tpi: 16, series: "UNF" },
+        { label: "3/4-20 UNEF", d: 0.7500, tpi: 20, series: "UNEF" },
+        { label: "13/16-20 UNEF", d: 0.8125, tpi: 20, series: "UNEF" },
+        { label: "7/8-9 UNC", d: 0.8750, tpi: 9, series: "UNC" },
+        { label: "7/8-14 UNF", d: 0.8750, tpi: 14, series: "UNF" },
+        { label: "7/8-20 UNEF", d: 0.8750, tpi: 20, series: "UNEF" },
+        { label: "15/16-20 UNEF", d: 0.9375, tpi: 20, series: "UNEF" },
+        { label: "1-8 UNC", d: 1.0000, tpi: 8, series: "UNC" },
+        { label: "1-12 UNF", d: 1.0000, tpi: 12, series: "UNF" },
+        { label: "1-14 UNS", d: 1.0000, tpi: 14, series: "UNS" },
+        { label: "1-20 UNEF", d: 1.0000, tpi: 20, series: "UNEF" },
+        { label: "1-1/8-7 UNC", d: 1.1250, tpi: 7, series: "UNC" },
+        { label: "1-1/8-8 UN", d: 1.1250, tpi: 8, series: "UN" },
+        { label: "1-1/8-12 UNF", d: 1.1250, tpi: 12, series: "UNF" },
+        { label: "1-1/8-18 UNEF", d: 1.1250, tpi: 18, series: "UNEF" },
+        { label: "1-1/4-7 UNC", d: 1.2500, tpi: 7, series: "UNC" },
+        { label: "1-1/4-8 UN", d: 1.2500, tpi: 8, series: "UN" },
+        { label: "1-1/4-12 UNF", d: 1.2500, tpi: 12, series: "UNF" },
+        { label: "1-1/4-18 UNEF", d: 1.2500, tpi: 18, series: "UNEF" },
+        { label: "1-3/8-6 UNC", d: 1.3750, tpi: 6, series: "UNC" },
+        { label: "1-3/8-8 UN", d: 1.3750, tpi: 8, series: "UN" },
+        { label: "1-3/8-12 UNF", d: 1.3750, tpi: 12, series: "UNF" },
+        { label: "1-3/8-18 UNEF", d: 1.3750, tpi: 18, series: "UNEF" },
+        { label: "1-1/2-6 UNC", d: 1.5000, tpi: 6, series: "UNC" },
+        { label: "1-1/2-8 UN", d: 1.5000, tpi: 8, series: "UN" },
+        { label: "1-1/2-12 UNF", d: 1.5000, tpi: 12, series: "UNF" },
+        { label: "1-1/2-18 UNEF", d: 1.5000, tpi: 18, series: "UNEF" },
+        { label: "1-3/4-5 UNC", d: 1.7500, tpi: 5, series: "UNC" },
+        { label: "1-3/4-8 UN", d: 1.7500, tpi: 8, series: "UN" },
+        { label: "1-3/4-12 UN", d: 1.7500, tpi: 12, series: "UN" },
+        { label: "2-4.5 UNC", d: 2.0000, tpi: 4.5, series: "UNC" },
+        { label: "2-8 UN", d: 2.0000, tpi: 8, series: "UN" },
+        { label: "2-12 UN", d: 2.0000, tpi: 12, series: "UN" },
+        { label: "2-1/4-4.5 UNC", d: 2.2500, tpi: 4.5, series: "UNC" },
+        { label: "2-1/4-8 UN", d: 2.2500, tpi: 8, series: "UN" },
+        { label: "2-1/2-4 UNC", d: 2.5000, tpi: 4, series: "UNC" },
+        { label: "2-1/2-8 UN", d: 2.5000, tpi: 8, series: "UN" },
+        { label: "2-3/4-4 UNC", d: 2.7500, tpi: 4, series: "UNC" },
+        { label: "3-4 UNC", d: 3.0000, tpi: 4, series: "UNC" },
+        { label: "3-1/2-4 UNC", d: 3.5000, tpi: 4, series: "UNC" },
+        { label: "4-4 UNC", d: 4.0000, tpi: 4, series: "UNC" }
+      ];
+
+      const METRIC_THREADS = [
+        { label: "M1.6 x 0.35", d: 1.6, pitch: 0.35, series: "M" },
+        { label: "M2 x 0.4", d: 2.0, pitch: 0.4, series: "M" },
+        { label: "M2.5 x 0.45", d: 2.5, pitch: 0.45, series: "M" },
+        { label: "M3 x 0.5", d: 3.0, pitch: 0.5, series: "M" },
+        { label: "M3 x 0.35 (Fine)", d: 3.0, pitch: 0.35, series: "MF" },
+        { label: "M3.5 x 0.6", d: 3.5, pitch: 0.6, series: "M" },
+        { label: "M4 x 0.7", d: 4.0, pitch: 0.7, series: "M" },
+        { label: "M4 x 0.5 (Fine)", d: 4.0, pitch: 0.5, series: "MF" },
+        { label: "M5 x 0.8", d: 5.0, pitch: 0.8, series: "M" },
+        { label: "M5 x 0.5 (Fine)", d: 5.0, pitch: 0.5, series: "MF" },
+        { label: "M6 x 1.0", d: 6.0, pitch: 1.0, series: "M" },
+        { label: "M6 x 0.75 (Fine)", d: 6.0, pitch: 0.75, series: "MF" },
+        { label: "M7 x 1.0", d: 7.0, pitch: 1.0, series: "M" },
+        { label: "M8 x 1.25", d: 8.0, pitch: 1.25, series: "M" },
+        { label: "M8 x 1.0 (Fine)", d: 8.0, pitch: 1.0, series: "MF" },
+        { label: "M8 x 0.75 (Fine)", d: 8.0, pitch: 0.75, series: "MF" },
+        { label: "M10 x 1.5", d: 10.0, pitch: 1.5, series: "M" },
+        { label: "M10 x 1.25 (Fine)", d: 10.0, pitch: 1.25, series: "MF" },
+        { label: "M10 x 1.0 (Fine)", d: 10.0, pitch: 1.0, series: "MF" },
+        { label: "M12 x 1.75", d: 12.0, pitch: 1.75, series: "M" },
+        { label: "M12 x 1.5 (Fine)", d: 12.0, pitch: 1.5, series: "MF" },
+        { label: "M12 x 1.25 (Fine)", d: 12.0, pitch: 1.25, series: "MF" },
+        { label: "M14 x 2.0", d: 14.0, pitch: 2.0, series: "M" },
+        { label: "M14 x 1.5 (Fine)", d: 14.0, pitch: 1.5, series: "MF" },
+        { label: "M16 x 2.0", d: 16.0, pitch: 2.0, series: "M" },
+        { label: "M16 x 1.5 (Fine)", d: 16.0, pitch: 1.5, series: "MF" },
+        { label: "M18 x 2.5", d: 18.0, pitch: 2.5, series: "M" },
+        { label: "M18 x 1.5 (Fine)", d: 18.0, pitch: 1.5, series: "MF" },
+        { label: "M20 x 2.5", d: 20.0, pitch: 2.5, series: "M" },
+        { label: "M20 x 1.5 (Fine)", d: 20.0, pitch: 1.5, series: "MF" },
+        { label: "M22 x 2.5", d: 22.0, pitch: 2.5, series: "M" },
+        { label: "M22 x 1.5 (Fine)", d: 22.0, pitch: 1.5, series: "MF" },
+        { label: "M24 x 3.0", d: 24.0, pitch: 3.0, series: "M" },
+        { label: "M24 x 2.0 (Fine)", d: 24.0, pitch: 2.0, series: "MF" },
+        { label: "M27 x 3.0", d: 27.0, pitch: 3.0, series: "M" },
+        { label: "M27 x 2.0 (Fine)", d: 27.0, pitch: 2.0, series: "MF" },
+        { label: "M30 x 3.5", d: 30.0, pitch: 3.5, series: "M" },
+        { label: "M30 x 2.0 (Fine)", d: 30.0, pitch: 2.0, series: "MF" },
+        { label: "M33 x 3.5", d: 33.0, pitch: 3.5, series: "M" },
+        { label: "M36 x 4.0", d: 36.0, pitch: 4.0, series: "M" },
+        { label: "M36 x 3.0 (Fine)", d: 36.0, pitch: 3.0, series: "MF" },
+        { label: "M42 x 4.5", d: 42.0, pitch: 4.5, series: "M" },
+        { label: "M48 x 5.0", d: 48.0, pitch: 5.0, series: "M" },
+        { label: "M56 x 5.5", d: 56.0, pitch: 5.5, series: "M" },
+        { label: "M64 x 6.0", d: 64.0, pitch: 6.0, series: "M" }
+      ];
+
+      const IMPERIAL_QUICK_DIAS = [
+        { label: "Custom / Typed", val: "" },
+        { label: "#0 (0.0600)", val: "0.06" },
+        { label: "#2 (0.0860)", val: "0.086" },
+        { label: "#4 (0.1120)", val: "0.112" },
+        { label: "#6 (0.1380)", val: "0.138" },
+        { label: "#8 (0.1640)", val: "0.164" },
+        { label: "#10 (0.1900)", val: "0.19" },
+        { label: "1/4 (0.2500)", val: "0.25" },
+        { label: "5/16 (0.3125)", val: "0.3125" },
+        { label: "3/8 (0.3750)", val: "0.375" },
+        { label: "7/16 (0.4375)", val: "0.4375" },
+        { label: "1/2 (0.5000)", val: "0.5" },
+        { label: "9/16 (0.5625)", val: "0.5625" },
+        { label: "5/8 (0.6250)", val: "0.625" },
+        { label: "3/4 (0.7500)", val: "0.75" },
+        { label: "7/8 (0.8750)", val: "0.875" },
+        { label: "1 (1.0000)", val: "1" },
+        { label: "1-1/8 (1.1250)", val: "1.125" },
+        { label: "1-1/4 (1.2500)", val: "1.25" },
+        { label: "1-1/2 (1.5000)", val: "1.5" },
+        { label: "2 (2.0000)", val: "2" }
+      ];
+
+      const IMPERIAL_QUICK_TPIS = [
+        4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 27, 28, 32, 36, 40, 44, 48, 56, 64, 72, 80
+      ];
+
+      const METRIC_QUICK_DIAS = [
+        { label: "Custom / Typed", val: "" },
+        { label: "M1.6", val: "1.6" },
+        { label: "M2", val: "2" },
+        { label: "M2.5", val: "2.5" },
+        { label: "M3", val: "3" },
+        { label: "M4", val: "4" },
+        { label: "M5", val: "5" },
+        { label: "M6", val: "6" },
+        { label: "M8", val: "8" },
+        { label: "M10", val: "10" },
+        { label: "M12", val: "12" },
+        { label: "M14", val: "14" },
+        { label: "M16", val: "16" },
+        { label: "M18", val: "18" },
+        { label: "M20", val: "20" },
+        { label: "M24", val: "24" },
+        { label: "M30", val: "30" },
+        { label: "M36", val: "36" },
+        { label: "M42", val: "42" },
+        { label: "M48", val: "48" }
+      ];
+
+      const METRIC_QUICK_PITCHES = [
+        0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0
+      ];
+
+      // Standard Number, Letter & Fractional Drills (in inches) for Tap Drill matching
+      const DRILL_SIZES = [
+        { name: "#80", in: 0.0135 }, { name: "#75", in: 0.0210 }, { name: "#70", in: 0.0280 },
+        { name: "#65", in: 0.0350 }, { name: "#60", in: 0.0400 }, { name: "#56", in: 0.0465 },
+        { name: "#55", in: 0.0520 }, { name: "#53", in: 0.0595 }, { name: "1/16", in: 0.0625 },
+        { name: "#50", in: 0.0700 }, { name: "#47", in: 0.0785 }, { name: "#44", in: 0.0860 },
+        { name: "#43", in: 0.0890 }, { name: "3/32", in: 0.0938 }, { name: "#40", in: 0.0980 },
+        { name: "#38", in: 0.1015 }, { name: "#36", in: 0.1065 }, { name: "7/64", in: 0.1094 },
+        { name: "#33", in: 0.1130 }, { name: "#31", in: 0.1200 }, { name: "1/8", in: 0.1250 },
+        { name: "#29", in: 0.1360 }, { name: "#27", in: 0.1440 }, { name: "#25", in: 0.1495 },
+        { name: "#21", in: 0.1590 }, { name: "#19", in: 0.1660 }, { name: "#16", in: 0.1770 },
+        { name: "3/16", in: 0.1875 }, { name: "#7", in: 0.2010 }, { name: "13/64", in: 0.2031 },
+        { name: "#3", in: 0.2130 }, { name: "7/32", in: 0.2188 }, { name: "F", in: 0.2570 },
+        { name: "17/64", in: 0.2656 }, { name: "I", in: 0.2720 }, { name: "5/16", in: 0.3125 },
+        { name: "Q", in: 0.3320 }, { name: "21/64", in: 0.3281 }, { name: "U", in: 0.3680 },
+        { name: "25/64", in: 0.3906 }, { name: "27/64", in: 0.4219 }, { name: "29/64", in: 0.4531 },
+        { name: "31/64", in: 0.4844 }, { name: "33/64", in: 0.5156 }, { name: "17/32", in: 0.5313 },
+        { name: "37/64", in: 0.5781 }, { name: "21/32", in: 0.6563 }, { name: "11/16", in: 0.6875 },
+        { name: "49/64", in: 0.7656 }, { name: "13/16", in: 0.8125 }, { name: "7/8", in: 0.8750 },
+        { name: "59/64", in: 0.9219 }, { name: "63/64", in: 0.9844 }, { name: "1-7/64", in: 1.1094 },
+        { name: "1-11/64", in: 1.1719 }, { name: "1-7/32", in: 1.2188 }, { name: "1-11/32", in: 1.3438 },
+        { name: "1-35/64", in: 1.5469 }, { name: "1-25/32", in: 1.7813 }, { name: "2-1/4", in: 2.2500 },
+        { name: "2-3/4", in: 2.7500 }, { name: "3-1/4", in: 3.2500 }, { name: "3-3/4", in: 3.7500 }
+      ];
+
+      /* ========================================================================
+         2. APPLICATION STATE & DOM REFERENCES
+         ======================================================================== */
+      let currentMode = "imperial"; // "imperial" or "metric"
+      let customThreads = [];
+      let userEditedWire = false;
+      const STORAGE_KEY = "offline_thread_calc_custom_v1";
+
+      const el = {
+        modeImperial: document.getElementById("modeImperial"),
+        modeMetric: document.getElementById("modeMetric"),
+        stdSelect: document.getElementById("stdSelect"),
+        basicDiaInput: document.getElementById("basicDiaInput"),
+        basicDiaQuick: document.getElementById("basicDiaQuick"),
+        pitchInput: document.getElementById("pitchInput"),
+        pitchQuick: document.getElementById("pitchQuick"),
+        pitchLabel: document.getElementById("pitchLabel"),
+        diaHint: document.getElementById("diaHint"),
+        pitchHint: document.getElementById("pitchHint"),
+        leHint: document.getElementById("leHint"),
+        seriesSelect: document.getElementById("seriesSelect"),
+        classSelect: document.getElementById("classSelect"),
+        startsInput: document.getElementById("startsInput"),
+        leInput: document.getElementById("leInput"),
+        unitNote: document.getElementById("unitNote"),
+        errorBox: document.getElementById("errorBox"),
+        btnCompute: document.getElementById("btnCompute"),
+        btnSaveCustom: document.getElementById("btnSaveCustom"),
+        btnDeleteCustom: document.getElementById("btnDeleteCustom"),
+        btnThemeToggle: document.getElementById("btnThemeToggle"),
+        btnCopySpecs: document.getElementById("btnCopySpecs"),
+        btnDownloadSelf: document.getElementById("btnDownloadSelf"),
+
+        // Outputs
+        outDefinition: document.getElementById("outDefinition"),
+        outMajor: document.getElementById("outMajor"),
+        outPitch: document.getElementById("outPitch"),
+        outMinor: document.getElementById("outMinor"),
+        outOverWires: document.getElementById("outOverWires"),
+        overWiresRow: document.getElementById("overWiresRow"),
+        tapDrillRow: document.getElementById("tapDrillRow"),
+        outTapDrill: document.getElementById("outTapDrill"),
+        wireUsedNote: document.getElementById("wireUsedNote"),
+        majorNote: document.getElementById("majorNote"),
+        minorNote: document.getElementById("minorNote"),
+
+        wireSection: document.getElementById("wireSection"),
+        customWireInput: document.getElementById("customWireInput"),
+        wirePresetSelect: document.getElementById("wirePresetSelect"),
+        btnRecomputeWires: document.getElementById("btnRecomputeWires"),
+
+        outAllowance: document.getElementById("outAllowance"),
+        outTolMajor: document.getElementById("outTolMajor"),
+        outTolPitch: document.getElementById("outTolPitch"),
+        outTolMinor: document.getElementById("outTolMinor"),
+        outLE: document.getElementById("outLE"),
+        outPitchLead: document.getElementById("outPitchLead"),
+        helixNote: document.getElementById("helixNote"),
+
+        outCrestFlat: document.getElementById("outCrestFlat"),
+        outRootRad: document.getElementById("outRootRad"),
+        outHeightH: document.getElementById("outHeightH"),
+        outThreadDepth: document.getElementById("outThreadDepth"),
+
+        svgMajorTxt: document.getElementById("svgMajorTxt"),
+        svgPitchTxt: document.getElementById("svgPitchTxt"),
+        svgMinorTxt: document.getElementById("svgMinorTxt"),
+        svgWireCircle: document.getElementById("svgWireCircle"),
+        toastBanner: document.getElementById("toastBanner")
+      };
+
+      /* ========================================================================
+         3. UTILITY FUNCTIONS (FRACTION PARSER, ROUNDING, TOAST)
+         ======================================================================== */
+      function showToast(msg) {
+        el.toastBanner.textContent = msg;
+        el.toastBanner.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          el.toastBanner.classList.remove("show");
+        }, 2600);
+      }
+
+      // Supports decimals ("0.5"), simple fractions ("1/2"), and mixed fractions ("1-1/2" or "1 1/2")
+      function parseDiameterInput(raw) {
+        if (!raw) return NaN;
+        const s = String(raw).trim();
+        if (/^[+-]?\d+(\.\d+)?$/.test(s)) {
+          return parseFloat(s);
+        }
+        // Mixed fraction e.g. 1-1/4 or 1 1/4
+        const mixedMatch = s.match(/^(\d+)[\s-]+(\d+)\/(\d+)$/);
+        if (mixedMatch) {
+          const whole = parseFloat(mixedMatch[1]);
+          const num = parseFloat(mixedMatch[2]);
+          const den = parseFloat(mixedMatch[3]);
+          if (den !== 0) return whole + num / den;
+        }
+        // Simple fraction e.g. 1/2
+        const fracMatch = s.match(/^(\d+)\/(\d+)$/);
+        if (fracMatch) {
+          const num = parseFloat(fracMatch[1]);
+          const den = parseFloat(fracMatch[2]);
+          if (den !== 0) return num / den;
+        }
+        return parseFloat(s);
+      }
+
+      function fmt(val, decimals) {
+        if (!isFinite(val)) return "—";
+        return val.toFixed(decimals);
+      }
+
+      function roundTo(val, decimals) {
+        const f = Math.pow(10, decimals);
+        return Math.round(val * f) / f;
+      }
+
+      function formatPairHTML(maxVal, minVal, decimals) {
+        return `${fmt(maxVal, decimals)} <span class="slash">/</span> <span class="min-tag">${fmt(minVal, decimals)}</span>`;
+      }
+
+      /* ========================================================================
+         4. POPULATE DROPDOWNS & SAVED CUSTOM THREADS
+         ======================================================================== */
+      function loadSavedThreads() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          customThreads = raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          customThreads = [];
+        }
+      }
+
+      function persistSavedThreads() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(customThreads));
+        } catch (e) {
+          // Ignore storage quota errors in restricted sandboxes
+        }
+      }
+
+      function populateControlsForMode() {
+        const isImp = currentMode === "imperial";
+
+        // Update toggle buttons
+        el.modeImperial.classList.toggle("active", isImp);
+        el.modeMetric.classList.toggle("active", !isImp);
+
+        // Update labels & hints
+        el.pitchLabel.innerHTML = isImp
+          ? 'Threads per inch:<small id="pitchHint">Custom or standard</small>'
+          : 'Pitch (mm):<small id="pitchHint">Custom or standard</small>';
+        el.diaHint.textContent = isImp ? "Fraction or decimal (in)" : "Nominal diameter (mm)";
+        el.leHint.textContent = isImp ? "Blank = std (1×D)" : "Blank = std (ISO normal)";
+        el.unitNote.textContent = isImp
+          ? "Dimensions are in inches (ASME B1.1)"
+          : "Dimensions are in millimeters (ISO 965-1)";
+
+        // Populate Standard + Custom Saved Threads Dropdown
+        el.stdSelect.innerHTML = "";
+        const savedForMode = customThreads.filter((t) => t.mode === currentMode);
+        if (savedForMode.length > 0) {
+          const grpSaved = document.createElement("optgroup");
+          grpSaved.label = "★ Saved Custom Threads";
+          savedForMode.forEach((t, idx) => {
+            const opt = document.createElement("option");
+            opt.value = `custom_${idx}`;
+            opt.textContent = t.label;
+            grpSaved.appendChild(opt);
+          });
+          el.stdSelect.appendChild(grpSaved);
+        }
+
+        const grpStd = document.createElement("optgroup");
+        grpStd.label = isImp ? "Standard Unified (ASME B1.1)" : "Standard ISO Metric (ISO 965-1)";
+        const list = isImp ? UNIFIED_THREADS : METRIC_THREADS;
+        list.forEach((t, idx) => {
+          const opt = document.createElement("option");
+          opt.value = `std_${idx}`;
+          opt.textContent = t.label;
+          grpStd.appendChild(opt);
+        });
+        el.stdSelect.appendChild(grpStd);
+
+        // Populate Quick Diameter Dropdown
+        el.basicDiaQuick.innerHTML = "";
+        const dias = isImp ? IMPERIAL_QUICK_DIAS : METRIC_QUICK_DIAS;
+        dias.forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = item.val;
+          opt.textContent = item.label;
+          el.basicDiaQuick.appendChild(opt);
+        });
+
+        // Populate Quick TPI / Pitch Dropdown
+        el.pitchQuick.innerHTML = "";
+        const optCustomP = document.createElement("option");
+        optCustomP.value = "";
+        optCustomP.textContent = isImp ? "Custom TPI" : "Custom Pitch";
+        el.pitchQuick.appendChild(optCustomP);
+
+        const pitches = isImp ? IMPERIAL_QUICK_TPIS : METRIC_QUICK_PITCHES;
+        pitches.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = String(p);
+          opt.textContent = isImp ? `${p} TPI` : `${p} mm`;
+          el.pitchQuick.appendChild(opt);
+        });
+
+        // Populate Series (Designation)
+        el.seriesSelect.innerHTML = "";
+        const seriesList = isImp
+          ? [
+              { val: "UNC", label: "UNC (Coarse)" },
+              { val: "UNF", label: "UNF (Fine)" },
+              { val: "UNEF", label: "UNEF (Extra Fine)" },
+              { val: "UN", label: "UN (Constant Pitch)" },
+              { val: "UNS", label: "UNS (Special / Custom)" }
+            ]
+          : [
+              { val: "M", label: "M (ISO Coarse)" },
+              { val: "MF", label: "MF (ISO Fine / Special)" }
+            ];
+        seriesList.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.val;
+          opt.textContent = s.label;
+          el.seriesSelect.appendChild(opt);
+        });
+
+        // Populate Tolerance Class
+        el.classSelect.innerHTML = "";
+        const classList = isImp
+          ? [
+              { val: "2A", label: "2A (External - Standard)" },
+              { val: "3A", label: "3A (External - Precision)" },
+              { val: "1A", label: "1A (External - Loose)" },
+              { val: "2B", label: "2B (Internal - Standard)" },
+              { val: "3B", label: "3B (Internal - Precision)" },
+              { val: "1B", label: "1B (Internal - Loose)" }
+            ]
+          : [
+              { val: "6g", label: "6g (External - Standard)" },
+              { val: "4g6g", label: "4g6g (External - Precision)" },
+              { val: "6h", label: "6h (External - Zero Allowance)" },
+              { val: "6H", label: "6H (Internal - Standard)" },
+              { val: "5H", label: "5H (Internal - Precision)" }
+            ];
+        classList.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.val;
+          opt.textContent = c.label;
+          el.classSelect.appendChild(opt);
+        });
+
+        // Set Default Selection (1/2-13 UNC for Imperial, M10 x 1.5 for Metric)
+        if (isImp) {
+          const defaultIdx = UNIFIED_THREADS.findIndex((t) => t.label === "1/2-13 UNC");
+          el.stdSelect.value = `std_${defaultIdx >= 0 ? defaultIdx : 0}`;
+        } else {
+          const defaultIdx = METRIC_THREADS.findIndex((t) => t.label === "M10 x 1.5");
+          el.stdSelect.value = `std_${defaultIdx >= 0 ? defaultIdx : 0}`;
+        }
+
+        applySelectedStandard(false);
+      }
+
+      function applySelectedStandard(shouldCompute = true) {
+        const val = el.stdSelect.value;
+        el.btnDeleteCustom.style.display = val.startsWith("custom_") ? "inline-flex" : "none";
+
+        let item = null;
+        if (val.startsWith("custom_")) {
+          const idx = parseInt(val.split("_")[1], 10);
+          const savedForMode = customThreads.filter((t) => t.mode === currentMode);
+          item = savedForMode[idx];
+        } else if (val.startsWith("std_")) {
+          const idx = parseInt(val.split("_")[1], 10);
+          const list = currentMode === "imperial" ? UNIFIED_THREADS : METRIC_THREADS;
+          item = list[idx];
+        }
+
+        if (!item) return;
+
+        el.basicDiaInput.value = item.d;
+        el.basicDiaQuick.value = String(item.d);
+        if (currentMode === "imperial") {
+          el.pitchInput.value = item.tpi;
+          el.pitchQuick.value = String(item.tpi);
+        } else {
+          el.pitchInput.value = item.pitch;
+          el.pitchQuick.value = String(item.pitch);
+        }
+        el.seriesSelect.value = item.series || (currentMode === "imperial" ? "UNC" : "M");
+        if (item.threadClass) {
+          el.classSelect.value = item.threadClass;
+        }
+        el.startsInput.value = item.starts || 1;
+        el.leInput.value = item.le || "";
+        userEditedWire = false;
+
+        if (shouldCompute) computeThread();
+      }
+
+      /* ========================================================================
+         5. CORE ENGINEERING MATH ENGINE (ASME B1.1 & ISO 965-1)
+         ======================================================================== */
+      function computeUnifiedImperial(D, TPI, series, threadClass, starts, customLE) {
+        const P = 1.0 / TPI;
+        const lead = P * starts;
+        const H = 0.8660254037844386 * P; // (sqrt(3)/2) * P
+        const isExternal = threadClass.endsWith("A");
+
+        // Length of engagement (ASME B1.1 standard: 1*D for UNC/UNF/UNEF, or 9*P for constant pitch/special)
+        let LE = customLE;
+        if (!isFinite(LE) || LE <= 0) {
+          if (series === "UNC" || series === "UNF" || series === "UNEF") {
+            LE = D;
+          } else {
+            LE = 9.0 * P;
+          }
+        }
+
+        // Pitch diameter tolerance Td2 for Class 2A (ASME B1.1 Sec. 5.8.1)
+        const td2_2A_raw =
+          0.0015 * Math.cbrt(D) +
+          0.0015 * Math.sqrt(LE) +
+          0.015 * Math.cbrt(P * P);
+        const td2_2A = roundTo(td2_2A_raw, 4);
+
+        let td2;
+        if (threadClass === "1A") td2 = roundTo(1.5 * td2_2A_raw, 4);
+        else if (threadClass === "2A") td2 = td2_2A;
+        else if (threadClass === "3A") td2 = roundTo(0.75 * td2_2A_raw, 4);
+        else if (threadClass === "1B") td2 = roundTo(1.95 * td2_2A_raw, 4);
+        else if (threadClass === "2B") td2 = roundTo(1.30 * td2_2A_raw, 4);
+        else td2 = roundTo(0.975 * td2_2A_raw, 4); // 3B
+
+        // Allowance (es) - applies only to 1A and 2A external
+        const allowance = (threadClass === "1A" || threadClass === "2A")
+          ? roundTo(0.300 * td2_2A_raw, 4)
+          : 0.0;
+
+        // Basic Pitch Diameter E_basic = D - 0.64951905 * P
+        const E_basic = D - 0.649519052838329 * P;
+
+        let majorMax, majorMin, pitchMax, pitchMin, minorMax, minorMin;
+        let tolMajor, tolPitch, tolMinor;
+        let crestFlatMax, crestFlatMin, rootRadMin;
+
+        if (isExternal) {
+          // Major Diameter Tolerance Td
+          const td_mult = threadClass === "1A" ? 0.090 : 0.060;
+          tolMajor = roundTo(td_mult * Math.cbrt(P * P), 4);
+
+          majorMax = roundTo(D - allowance, 4);
+          majorMin = roundTo(majorMax - tolMajor, 4);
+
+          pitchMax = roundTo(E_basic - allowance, 4);
+          pitchMin = roundTo(pitchMax - td2, 4);
+          tolPitch = roundTo(pitchMax - pitchMin, 4);
+
+          // External Minor Diameter:
+          // Max minor (UNR flat/rounded root boundary per ASME B1.1 = d_max - 11/8 H = d_max - 1.1907849 * P)
+          // Theoretical Min minor (sharp V root minus allowance/pitch tol = pitchMin - 0.7216878 * P)
+          minorMax = roundTo(majorMax - 1.19078493 * P, 4);
+          minorMin = roundTo(pitchMin - 0.72168784 * P, 4);
+          tolMinor = roundTo(minorMax - minorMin, 4);
+
+          // Crest flat (P/8 at max major, up to P/4 + major tol effect at min major)
+          crestFlatMax = roundTo(0.125 * P + (tolMajor / 1.7320508), 4);
+          crestFlatMin = roundTo(0.0875 * P, 4);
+          rootRadMin = roundTo(0.14433757 * P, 4); // H/6 for UNR
+        } else {
+          // Internal Thread (1B, 2B, 3B)
+          const K_basic = D - 1.082531754730548 * P; // D - 5/4 H
+
+          // Internal minor diameter tolerance Td1 (ASME B1.1)
+          let td1_raw;
+          if (D < 0.25) {
+            td1_raw = 0.05 * Math.cbrt(P * P) + 0.03 * (P / D) - 0.002;
+            td1_raw = Math.max(td1_raw, 0.25 * P - 0.4 * P * P);
+          } else {
+            td1_raw = 0.25 * P - 0.4 * P * P;
+            if (TPI <= 13 && D >= 0.5 && td1_raw < 0.15 * P) td1_raw = 0.15 * P;
+          }
+          if (threadClass === "3B") {
+            td1_raw = Math.min(td1_raw, 0.394 * P);
+          }
+          tolMinor = roundTo(Math.max(td1_raw, 0.0015), 4);
+
+          minorMin = roundTo(K_basic, 4);
+          minorMax = roundTo(minorMin + tolMinor, 4);
+
+          pitchMin = roundTo(E_basic, 4);
+          pitchMax = roundTo(pitchMin + td2, 4);
+          tolPitch = roundTo(pitchMax - pitchMin, 4);
+
+          // Internal Major Diameter:
+          // Min = Basic D; Theoretical Max = pitchMax + 0.79385662 * P (11/12 H per ASME B1.1)
+          majorMin = roundTo(D, 4);
+          majorMax = roundTo(pitchMax + 0.79385662 * P, 4);
+          tolMajor = roundTo(majorMax - majorMin, 4);
+
+          crestFlatMax = roundTo(0.25 * P, 4);
+          crestFlatMin = roundTo(0.125 * P, 4);
+          rootRadMin = roundTo(0.07216878 * P, 4); // H/12
+        }
+
+        return {
+          decimals: 4,
+          unit: "in",
+          P,
+          lead,
+          H,
+          isExternal,
+          LE,
+          allowance,
+          majorMax,
+          majorMin,
+          pitchMax,
+          pitchMin,
+          minorMax,
+          minorMin,
+          tolMajor,
+          tolPitch,
+          tolMinor,
+          crestFlatMax,
+          crestFlatMin,
+          rootRadMin,
+          threadDepth: 0.625 * H
+        };
+      }
+
+      function computeIsoMetric(D, P, series, threadClass, starts, customLE) {
+        const lead = P * starts;
+        const H = 0.8660254037844386 * P;
+        const isExternal = threadClass === "6g" || threadClass === "4g6g" || threadClass === "6h";
+
+        // ISO 965-1 Normal Length of Engagement: ~2.24 * P * D^0.2
+        let LE = customLE;
+        if (!isFinite(LE) || LE <= 0) {
+          LE = roundTo(2.24 * P * Math.pow(D, 0.2), 2);
+        }
+
+        // Fundamental deviation es (microns -> mm) for g position: -(15 + 11 * P) microns
+        const es_g = (15 + 11 * P) / 1000.0;
+        const allowance = (threadClass === "6g" || threadClass === "4g6g") ? roundTo(es_g, 3) : 0.0;
+
+        // ISO 965-1 Standard Tolerance Grade 6 formulas (in mm)
+        // Td(6) = (180 * cbrt(P^2) - 3.15 / sqrt(P)) / 1000
+        const td6_major = Math.max((180 * Math.cbrt(P * P) - 3.15 / Math.sqrt(P)) / 1000.0, 0.03);
+        // Td2(6) = (90 * P^0.4 * D^0.1) / 1000
+        const td2_6 = (90 * Math.pow(P, 0.4) * Math.pow(D, 0.1)) / 1000.0;
+        // Td1(6) = (433 * P - 190 * P^1.22) / 1000 (for P >= 1) or (230 * P^0.7) / 1000 (for P < 1)
+        const td1_6 = P >= 1.0
+          ? (433 * P - 190 * Math.pow(P, 1.22)) / 1000.0
+          : (230 * Math.pow(P, 0.7)) / 1000.0;
+
+        const d2_basic = D - 0.649519052838329 * P;
+        const d1_basic = D - 1.082531754730548 * P;
+
+        let majorMax, majorMin, pitchMax, pitchMin, minorMax, minorMin;
+        let tolMajor, tolPitch, tolMinor;
+        let crestFlatMax, crestFlatMin, rootRadMin;
+
+        if (isExternal) {
+          tolMajor = roundTo(td6_major, 3);
+          const pitchMult = threadClass === "4g6g" ? 0.63 : 1.0;
+          tolPitch = roundTo(td2_6 * pitchMult, 3);
+
+          majorMax = roundTo(D - allowance, 3);
+          majorMin = roundTo(majorMax - tolMajor, 3);
+
+          pitchMax = roundTo(d2_basic - allowance, 3);
+          pitchMin = roundTo(pitchMax - tolPitch, 3);
+
+          // ISO 965-1 External Minor Max = d1_basic - allowance; Theoretical Min with H/6 root radius
+          minorMax = roundTo(d1_basic - allowance, 3);
+          minorMin = roundTo(pitchMin - 0.72168784 * P, 3);
+          tolMinor = roundTo(minorMax - minorMin, 3);
+
+          crestFlatMax = roundTo(0.125 * P + tolMajor / 1.73205, 3);
+          crestFlatMin = roundTo(0.125 * P, 3);
+          rootRadMin = roundTo(0.125 * P, 3); // H/7 to H/6 per ISO 965
+        } else {
+          // Internal 6H or 5H
+          const pitchMult = threadClass === "5H" ? 0.80 : 1.0;
+          const minorMult = threadClass === "5H" ? 0.80 : 1.0;
+
+          tolMinor = roundTo(td1_6 * minorMult, 3);
+          tolPitch = roundTo(td2_6 * 1.32 * pitchMult, 3); // Grade 6H = 1.32 * Td2(6)
+
+          minorMin = roundTo(d1_basic, 3);
+          minorMax = roundTo(minorMin + tolMinor, 3);
+
+          pitchMin = roundTo(d2_basic, 3);
+          pitchMax = roundTo(pitchMin + tolPitch, 3);
+
+          majorMin = roundTo(D, 3);
+          majorMax = roundTo(pitchMax + 0.79385662 * P, 3);
+          tolMajor = roundTo(majorMax - majorMin, 3);
+
+          crestFlatMax = roundTo(0.25 * P, 3);
+          crestFlatMin = roundTo(0.125 * P, 3);
+          rootRadMin = roundTo(0.07216878 * P, 3);
+        }
+
+        return {
+          decimals: 3,
+          unit: "mm",
+          P,
+          lead,
+          H,
+          isExternal,
+          LE,
+          allowance,
+          majorMax,
+          majorMin,
+          pitchMax,
+          pitchMin,
+          minorMax,
+          minorMin,
+          tolMajor,
+          tolPitch,
+          tolMinor,
+          crestFlatMax,
+          crestFlatMin,
+          rootRadMin,
+          threadDepth: 0.625 * H
+        };
+      }
+
+      /* ========================================================================
+         6. THREE-WIRE MEASUREMENT & HELIX ANGLE CORRECTION
+         ======================================================================== */
+      function computeOverWires(pitchMax, pitchMin, P, lead, wireDia, decimals) {
+        // 60-degree thread three-wire formula:
+        // M = E + 3*W - (cot(30°) / 2) * P + helix_correction
+        // cot(30°)/2 = 0.8660254037844386
+        const E_avg = (pitchMax + pitchMin) / 2.0;
+        const tanLambda = lead / (Math.PI * E_avg);
+        // Standard ASME B89.1.17 multi-start / high-helix correction term:
+        // delta = (W / 2) * tan^2(lambda) * cos(30°) * cot(30°) = 0.75 * W * tan^2(lambda)
+        // Only significant on multi-start or very coarse threads
+        const helixCorr = tanLambda > 0.05 ? 0.75 * wireDia * tanLambda * tanLambda : 0;
+
+        const mMax = pitchMax + 3.0 * wireDia - 0.8660254037844386 * P + helixCorr;
+        const mMin = pitchMin + 3.0 * wireDia - 0.8660254037844386 * P + helixCorr;
+        const helixDeg = (Math.atan(tanLambda) * 180) / Math.PI;
+
+        return {
+          mMax: roundTo(mMax, decimals),
+          mMin: roundTo(mMin, decimals),
+          helixDeg
+        };
+      }
+
+      function findBestTapDrill(minorMin, minorMax, isImp) {
+        const target = (minorMin + minorMax) / 2.0;
+        if (isImp) {
+          let best = DRILL_SIZES[0];
+          let minDiff = Math.abs(best.in - target);
+          for (let i = 1; i < DRILL_SIZES.length; i++) {
+            const diff = Math.abs(DRILL_SIZES[i].in - target);
+            if (diff < minDiff) {
+              minDiff = diff;
+              best = DRILL_SIZES[i];
+            }
+          }
+          return `${best.name} (${best.in.toFixed(4)} in)`;
+        } else {
+          // Standard 0.1 mm increments for Metric tap drills
+          const mmDrill = Math.round(target * 10) / 10;
+          return `${mmDrill.toFixed(2)} mm`;
+        }
+      }
+
+      /* ========================================================================
+         7. MAIN COMPUTE & UI RENDER PIPELINE
+         ======================================================================== */
+      function computeThread() {
+        el.errorBox.style.display = "none";
+
+        const isImp = currentMode === "imperial";
+        const D = parseDiameterInput(el.basicDiaInput.value);
+        const rawPitchOrTpi = parseFloat(el.pitchInput.value);
+        const series = el.seriesSelect.value;
+        const threadClass = el.classSelect.value;
+        const starts = Math.max(1, parseInt(el.startsInput.value, 10) || 1);
+        const customLE = parseFloat(el.leInput.value);
+
+        // Input validation
+        if (!isFinite(D) || D <= 0) {
+          el.errorBox.textContent = "Please enter a valid positive Basic Diameter (e.g. 0.5 or 1/2).";
+          el.errorBox.style.display = "block";
+          return;
+        }
+        if (!isFinite(rawPitchOrTpi) || rawPitchOrTpi <= 0) {
+          el.errorBox.textContent = isImp
+            ? "Please enter a valid positive Threads Per Inch (TPI)."
+            : "Please enter a valid positive Pitch in mm.";
+          el.errorBox.style.display = "block";
+          return;
+        }
+
+        const res = isImp
+          ? computeUnifiedImperial(D, rawPitchOrTpi, series, threadClass, starts, customLE)
+          : computeIsoMetric(D, rawPitchOrTpi, series, threadClass, starts, customLE);
+
+        const dec = res.decimals;
+
+        // Format Definition Header
+        const diaStr = isImp ? `(${roundTo(D, 4)})` : `M${roundTo(D, 3)}`;
+        const pitchStr = isImp ? `-${rawPitchOrTpi}` : `x${rawPitchOrTpi}`;
+        const startStr = starts > 1 ? ` (${starts}-Start)` : "";
+        const extIntStr = res.isExternal ? "(External)" : "(Internal)";
+        el.outDefinition.textContent = `${diaStr}${pitchStr} ${series} ${threadClass}${startStr} ${extIntStr}`;
+
+        // Diameters Max / Min
+        el.outMajor.innerHTML = formatPairHTML(res.majorMax, res.majorMin, dec);
+        el.outPitch.innerHTML = formatPairHTML(res.pitchMax, res.pitchMin, dec);
+        el.outMinor.innerHTML = formatPairHTML(res.minorMax, res.minorMin, dec);
+
+        el.majorNote.textContent = res.isExternal
+          ? "External crest limit"
+          : "Includes theoretical root max";
+        el.minorNote.textContent = res.isExternal
+          ? "Includes theoretical root min"
+          : "Internal crest / tap hole limit";
+
+        // Tolerances & Lead
+        el.outAllowance.textContent = fmt(res.allowance, dec);
+        el.outTolMajor.textContent = fmt(res.tolMajor, dec);
+        el.outTolPitch.textContent = fmt(res.tolPitch, dec);
+        el.outTolMinor.textContent = fmt(res.tolMinor, dec);
+        el.outLE.textContent = fmt(res.LE, dec);
+        el.outPitchLead.innerHTML = `${fmt(res.P, dec)} <span class="slash">/</span> ${fmt(res.lead, dec)}`;
+
+        // V-Shape Geometry
+        el.outCrestFlat.innerHTML = formatPairHTML(res.crestFlatMax, res.crestFlatMin, dec);
+        el.outRootRad.textContent = fmt(res.rootRadMin, dec);
+        el.outHeightH.textContent = fmt(res.H, dec);
+        el.outThreadDepth.textContent = fmt(res.threadDepth, dec);
+
+        // Wire Limits & Over-Wires Measurement (External) vs Tap Drill (Internal)
+        const bestWire = roundTo(0.577350269 * res.P, dec);
+        const minWire = roundTo(0.505 * res.P, dec);
+        const maxWire = roundTo(1.010 * res.P, dec);
+
+        el.wirePresetSelect.innerHTML = `
+          <option value="${bestWire}">${fmt(bestWire, dec)} Best</option>
+          <option value="${minWire}">${fmt(minWire, dec)} Min</option>
+          <option value="${maxWire}">${fmt(maxWire, dec)} Max</option>
+        `;
+
+        if (!userEditedWire) {
+          el.customWireInput.value = fmt(bestWire, dec);
+        }
+
+        let activeWire = parseFloat(el.customWireInput.value);
+        if (!isFinite(activeWire) || activeWire <= 0) {
+          activeWire = bestWire;
+          el.customWireInput.value = fmt(bestWire, dec);
+        }
+
+        const wireCalc = computeOverWires(res.pitchMax, res.pitchMin, res.P, res.lead, activeWire, dec);
+        el.helixNote.textContent = `Lead angle: ${wireCalc.helixDeg.toFixed(2)}°`;
+
+        if (res.isExternal) {
+          el.overWiresRow.style.display = "grid";
+          el.wireSection.style.display = "block";
+          el.tapDrillRow.style.display = "none";
+          el.svgWireCircle.style.display = "block";
+
+          const isBest = Math.abs(activeWire - bestWire) < Math.pow(10, -dec);
+          el.wireUsedNote.textContent = `Using ${fmt(activeWire, dec)}${isBest ? " Best" : " Custom"} wire`;
+          el.outOverWires.innerHTML = formatPairHTML(wireCalc.mMax, wireCalc.mMin, dec);
+        } else {
+          el.overWiresRow.style.display = "none";
+          el.wireSection.style.display = "none";
+          el.tapDrillRow.style.display = "grid";
+          el.svgWireCircle.style.display = "none";
+
+          el.outTapDrill.textContent = findBestTapDrill(res.minorMin, res.minorMax, isImp);
+        }
+
+        // Update SVG schematic annotations
+        el.svgMajorTxt.textContent = `Maj: ${fmt(res.majorMax, dec)}`;
+        el.svgPitchTxt.textContent = `Pit: ${fmt(res.pitchMax, dec)}`;
+        el.svgMinorTxt.textContent = `Min: ${fmt(res.minorMax, dec)}`;
+      }
+
+      /* ========================================================================
+         8. EVENT LISTENERS & OFFLINE FILE EXPORT
+         ======================================================================== */
+      el.modeImperial.addEventListener("click", () => {
+        if (currentMode === "imperial") return;
+        currentMode = "imperial";
+        populateControlsForMode();
+      });
+
+      el.modeMetric.addEventListener("click", () => {
+        if (currentMode === "metric") return;
+        currentMode = "metric";
+        populateControlsForMode();
+      });
+
+      el.stdSelect.addEventListener("change", () => applySelectedStandard(true));
+
+      el.basicDiaQuick.addEventListener("change", () => {
+        if (el.basicDiaQuick.value) {
+          el.basicDiaInput.value = el.basicDiaQuick.value;
+          userEditedWire = false;
+          computeThread();
+        }
+      });
+
+      el.pitchQuick.addEventListener("change", () => {
+        if (el.pitchQuick.value) {
+          el.pitchInput.value = el.pitchQuick.value;
+          userEditedWire = false;
+          computeThread();
+        }
+      });
+
+      el.pitchInput.addEventListener("input", () => {
+        userEditedWire = false;
+        computeThread();
+      });
+
+      el.basicDiaInput.addEventListener("input", () => computeThread());
+      el.seriesSelect.addEventListener("change", () => computeThread());
+      el.classSelect.addEventListener("change", () => computeThread());
+      el.startsInput.addEventListener("input", () => computeThread());
+      el.leInput.addEventListener("input", () => computeThread());
+
+      el.btnCompute.addEventListener("click", () => {
+        computeThread();
+        showToast("Computed thread specifications");
+      });
+
+      el.wirePresetSelect.addEventListener("change", () => {
+        el.customWireInput.value = el.wirePresetSelect.value;
+        userEditedWire = true;
+        computeThread();
+      });
+
+      el.customWireInput.addEventListener("input", () => {
+        userEditedWire = true;
+      });
+
+      el.btnRecomputeWires.addEventListener("click", () => {
+        userEditedWire = true;
+        computeThread();
+        showToast("Updated over-wire limits");
+      });
+
+      // Save Custom Thread Preset
+      el.btnSaveCustom.addEventListener("click", () => {
+        const isImp = currentMode === "imperial";
+        const D = parseDiameterInput(el.basicDiaInput.value);
+        const pVal = parseFloat(el.pitchInput.value);
+        const series = el.seriesSelect.value;
+        const threadClass = el.classSelect.value;
+        const starts = Math.max(1, parseInt(el.startsInput.value, 10) || 1);
+        const le = el.leInput.value ? parseFloat(el.leInput.value) : "";
+
+        if (!isFinite(D) || D <= 0 || !isFinite(pVal) || pVal <= 0) {
+          showToast("Enter valid Diameter and Pitch first");
+          return;
+        }
+
+        const startTag = starts > 1 ? ` (${starts}-Start)` : "";
+        const label = isImp
+          ? `${roundTo(D, 4)}-${pVal} ${series} ${threadClass}${startTag}`
+          : `M${roundTo(D, 3)}x${pVal} ${series} ${threadClass}${startTag}`;
+
+        const entry = {
+          mode: currentMode,
+          label,
+          d: D,
+          tpi: isImp ? pVal : undefined,
+          pitch: !isImp ? pVal : undefined,
+          series,
+          threadClass,
+          starts,
+          le
+        };
+
+        customThreads.unshift(entry);
+        persistSavedThreads();
+        populateControlsForMode();
+        el.stdSelect.value = "custom_0";
+        applySelectedStandard(true);
+        showToast(`Saved "${label}"`);
+      });
+
+      // Delete Saved Custom Thread
+      el.btnDeleteCustom.addEventListener("click", () => {
+        const val = el.stdSelect.value;
+        if (!val.startsWith("custom_")) return;
+        const idx = parseInt(val.split("_")[1], 10);
+        const savedForMode = customThreads.filter((t) => t.mode === currentMode);
+        const target = savedForMode[idx];
+        if (!target) return;
+
+        customThreads = customThreads.filter((t) => t !== target);
+        persistSavedThreads();
+        populateControlsForMode();
+        showToast("Deleted saved custom thread");
+      });
+
+      // Dark Mode Toggle
+      el.btnThemeToggle.addEventListener("click", () => {
+        const isDark = document.body.classList.toggle("dark-mode");
+        el.btnThemeToggle.textContent = isDark ? "Light" : "Dark";
+      });
+
+      // Copy All Specs to Clipboard
+      el.btnCopySpecs.addEventListener("click", () => {
+        const lines = [
+          `Thread: ${el.outDefinition.textContent}`,
+          `Major (Max/Min): ${el.outMajor.textContent.replace(/\s+/g, " ")}`,
+          `Pitch (Max/Min): ${el.outPitch.textContent.replace(/\s+/g, " ")}`,
+          `Minor (Max/Min): ${el.outMinor.textContent.replace(/\s+/g, " ")}`
+        ];
+        if (el.overWiresRow.style.display !== "none") {
+          lines.push(`Over Wires: ${el.outOverWires.textContent.replace(/\s+/g, " ")} (${el.wireUsedNote.textContent})`);
+        } else {
+          lines.push(`Tap Drill: ${el.outTapDrill.textContent}`);
+        }
+        lines.push(`Allowance: ${el.outAllowance.textContent}`);
+        lines.push(`Pitch/Lead: ${el.outPitchLead.textContent.replace(/\s+/g, " ")} (${el.helixNote.textContent})`);
+
+        const text = lines.join("\n");
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Thread specs copied to clipboard");
+        } catch (err) {
+          showToast("Unable to copy specs");
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Download Self-Contained .HTML File for iOS Files App
+      el.btnDownloadSelf.addEventListener("click", () => {
+        try {
+          const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "thread_calculator.html";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Downloading thread_calculator.html...");
+        } catch (e) {
+          showToast("Use Share > Save to Files in Safari");
+        }
+      });
+
+      // Respect system dark mode on first load
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        document.body.classList.add("dark-mode");
+        el.btnThemeToggle.textContent = "Light";
+      }
+
+      // Initialize
+      loadSavedThreads();
+      populateControlsForMode();
+    })();
+  </script>
+
+</body></html>
